@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - review
+      - review-2
   workflow_dispatch:
 
 permissions:
