@@ -1,0 +1,75 @@
+
+services:
+  frontend:
+    image: ghcr.io/deadbyte0x/nest-films-frontend:latest
+    container_name: nest-films-frontend
+    restart: unless-stopped
+    volumes:
+      - frontend_dist:/dist
+    networks:
+      - app-network
+
+  backend:
+    image: ghcr.io/deadbyte0x/nest-films-backend:latest
+    container_name: nest-films-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend.env
+    depends_on:
+      - db
+    networks:
+      - app-network
+
+  nginx:
+    image: ghcr.io/deadbyte0x/nest-films-nginx:latest
+    container_name: nest-films-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - frontend_dist:/usr/share/nginx/html:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - app-network
+
+  db:
+    image: postgres:16-alpine
+    container_name: nest-films-db
+    restart: unless-stopped
+    env_file:
+      - ./backend.env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: nest-films-pgadmin
+    restart: unless-stopped
+    env_file:
+      - ./backend.env
+    ports:
+      - "8080:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - db
+    networks:
+      - app-network
+
+volumes:
+  frontend_dist:
+  postgres_data:
+  pgadmin_data:
+
+networks:
+  app-network:
+    driver: bridge
