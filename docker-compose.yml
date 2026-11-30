@@ -1,6 +1,10 @@
-
 services:
   frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_CDN_URL: ${VITE_CDN_URL}
     image: ghcr.io/deadbyte0x/nest-films-frontend:latest
     container_name: nest-films-frontend
     restart: unless-stopped
