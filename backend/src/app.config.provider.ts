@@ -12,12 +12,14 @@ export interface AppConfigDatabase {
 
 export interface AppConfig {
   database: AppConfigDatabase;
+  port: number;
 }
 
 export const configProvider = {
   provide: CONFIG,
   inject: [ConfigService],
   useFactory: (configService: ConfigService): AppConfig => ({
+    port: configService.get<number>('PORT', 3000),
     database: {
       driver: configService.get<string>('DATABASE_DRIVER', 'postgres'),
       url: configService.get<string>(

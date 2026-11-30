@@ -1,5 +1,6 @@
 // tskv.logger.spec.ts
 import { TskvLogger } from './tskv.logger';
+import { JsonLogger } from './json.logger';
 
 function parse(line: string) {
   const [prefix, ...pairs] = line.split('\t');
@@ -172,5 +173,62 @@ describe('TskvLogger', () => {
       expect(parse(lastLine(spies.log)).fields.message).toBe('');
     });
 
+  });
+});
+
+
+
+
+describe('JsonLogger', () => {
+  let logger: JsonLogger;
+
+  let consoleSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    logger = new JsonLogger();
+    consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  describe('log', () => {
+    it('should log message as JSON', () => {
+      logger.log('Application started');
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        JSON.stringify({
+          level: 'log',
+          message: 'Application started',
+        }),
+      );
+    });
+
+
+  describe('error', () => {
+    it('should log error message as JSON', () => {
+      logger.error('Something went wrong');
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        JSON.stringify({
+          level: 'error',
+          message: 'Something went wrong',
+        }),
+      );
+    });
+  });
+
+  describe('warn', () => {
+    it('should log warning message as JSON', () => {
+      logger.warn('Deprecated method');
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        JSON.stringify({
+          level: 'warn',
+          message: 'Deprecated method',
+        }),
+      );
+    });
   });
 });

@@ -23,8 +23,6 @@ services:
       - db
     networks:
       - app-network
-    volumes:
-     - ./content/afisha:/backend/public/content/afisha:ro
 
   nginx:
     image: ghcr.io/deadbyte0x/nest-films-nginx:latest
@@ -35,7 +33,7 @@ services:
       - "443:443"
     volumes:
       - frontend_dist:/usr/share/nginx/html:ro
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
     depends_on:
       - frontend

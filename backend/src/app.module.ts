@@ -7,6 +7,7 @@ import { FilmsModule } from './films/films.module';
 import { OrderModule } from './order/order.module';
 import { Film } from './repository/entities/film.entity';
 import { Schedule } from './repository/entities/schedule.entity';
+import { TskvLogger } from './logger/tskv.logger';
 
 @Module({
   imports: [
@@ -35,5 +36,6 @@ import { Schedule } from './repository/entities/schedule.entity';
     FilmsModule,
     OrderModule,
   ],
+    providers: [TskvLogger],
 })
 export class AppModule {}
