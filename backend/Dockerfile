@@ -22,4 +22,4 @@ RUN npm i --omit=dev
 COPY --from=builder /backend/dist ./dist/
 
 EXPOSE 3000
-CMD [ "node", "main.js" ]
+CMD [ "node", "dist/main.js" ]
