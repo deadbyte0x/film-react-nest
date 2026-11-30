@@ -36,6 +36,9 @@ jobs:
           context: ./frontend
           push: true
           tags: ghcr.io/deadbyte0x/nest-films-frontend:latest
+          build-args: |
+            VITE_API_URL=https://api.nest-films.nomorepartiessite.ru
+            VITE_CDN_URL=https://api.nest-films.nomorepartiessite.ru/content/afisha
 
       - name: Build and push Backend
         uses: docker/build-push-action@v6
