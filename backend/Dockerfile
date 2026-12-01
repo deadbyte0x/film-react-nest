@@ -21,6 +21,7 @@ RUN npm i --omit=dev
 
 COPY --from=builder /backend/dist ./dist/
 COPY --from=builder /backend/public ./public
+COPY --from=builder /backend/test/*.sql /db-init/
 
 EXPOSE 3000
 CMD [ "node", "dist/main.js" ]

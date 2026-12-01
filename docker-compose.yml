@@ -3,8 +3,8 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_API_URL: ${VITE_API_URL}
-        VITE_CDN_URL: ${VITE_CDN_URL}
+        VITE_API_URL: ${VITE_API_URL:?Задайте VITE_API_URL в .env}
+        VITE_CDN_URL: ${VITE_CDN_URL:?Задайте VITE_CDN_URL в .env}
     image: ghcr.io/deadbyte0x/nest-films-frontend:latest
     container_name: nest-films-frontend
     restart: unless-stopped
@@ -13,14 +13,51 @@ services:
     networks:
       - app-network
 
+  # Одноразовый сервис: копирует SQL-скрипты из образа backend (/db-init)
+  # в общий том, который db читает как /docker-entrypoint-initdb.d
+  db-init:
+    image: ghcr.io/deadbyte0x/nest-films-backend:latest
+    container_name: nest-films-db-init
+    user: root
+    entrypoint:
+      - sh
+      - -c
+      - rm -f /initdb/*.sql && cp /db-init/*.sql /initdb/
+    restart: "no"
+    volumes:
+      - db_init:/initdb
+
+  db:
+    image: postgres:16-alpine
+    container_name: nest-films-db
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - db_init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h 127.0.0.1: проверка по TCP, чтобы healthy наступал
+      # только после выполнения init-скриптов
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
   backend:
     image: ghcr.io/deadbyte0x/nest-films-backend:latest
     container_name: nest-films-backend
     restart: unless-stopped
     env_file:
-      - ./backend.env
+      - ./.env
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - app-network
 
@@ -41,34 +78,19 @@ services:
     networks:
       - app-network
 
-  db:
-    image: postgres:16-alpine
-    container_name: nest-films-db
-    restart: unless-stopped
-    env_file:
-      - ./backend.env
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - app-network
-
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: nest-films-pgadmin
     restart: unless-stopped
     env_file:
-      - ./backend.env
+      - ./.env
     ports:
       - "127.0.0.1:8080:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - app-network
 
@@ -76,6 +98,7 @@ volumes:
   frontend_dist:
   postgres_data:
   pgadmin_data:
+  db_init:
 
 networks:
   app-network:

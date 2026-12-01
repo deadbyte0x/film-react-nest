@@ -131,13 +131,17 @@ describe('TskvLogger', () => {
     it('складывает все доп. аргументы в params как JSON-массив', () => {
       logger.log('hello', { a: 1 }, 'AppService');
 
-      expect(parse(lastLine(spies.log)).fields.params).toBe('[{"a":1},"AppService"]');
+      expect(parse(lastLine(spies.log)).fields.params).toBe(
+        '[{"a":1},"AppService"]',
+      );
     });
 
     it('error(message, stack, context) кладёт stack и context в params', () => {
       logger.error('boom', 'trace', 'AppService');
 
-      expect(parse(lastLine(spies.error)).fields.params).toBe('["trace","AppService"]');
+      expect(parse(lastLine(spies.error)).fields.params).toBe(
+        '["trace","AppService"]',
+      );
     });
   });
 
@@ -157,7 +161,9 @@ describe('TskvLogger', () => {
     it('сериализует объект в JSON', () => {
       logger.log({ user: 'wiseway', id: 1 });
 
-      expect(parse(lastLine(spies.log)).fields.message).toBe('{"user":"wiseway","id":1}');
+      expect(parse(lastLine(spies.log)).fields.message).toBe(
+        '{"user":"wiseway","id":1}',
+      );
     });
 
     it('сериализует число и boolean', () => {
@@ -172,12 +178,8 @@ describe('TskvLogger', () => {
       expect(() => logger.log(undefined)).not.toThrow();
       expect(parse(lastLine(spies.log)).fields.message).toBe('');
     });
-
   });
 });
-
-
-
 
 describe('JsonLogger', () => {
   let logger: JsonLogger;
@@ -204,7 +206,7 @@ describe('JsonLogger', () => {
         }),
       );
     });
-
+  });
 
   describe('error', () => {
     it('should log error message as JSON', () => {

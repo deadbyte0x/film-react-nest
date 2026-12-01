@@ -12,7 +12,7 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
   app.setGlobalPrefix('api/afisha');
   app.enableCors();
-  app.get(TskvLogger)
+  app.useLogger(app.get(TskvLogger))
   const config = app.get<AppConfig>(CONFIG)
   await app.listen(config.port);
 }

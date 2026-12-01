@@ -29,7 +29,7 @@ import { TskvLogger } from './logger/tskv.logger';
           username: config.database.username,
           password: config.database.password,
           entities: [Film, Schedule],
-          synchronize: false,
+          synchronize: true,
         };
       },
     }),

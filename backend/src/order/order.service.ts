@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -69,6 +70,11 @@ export class OrderService {
       throw new ConflictException('Одно из выбранных мест уже занято');
     }
 
-    return { total: dto.tickets.length, items: dto.tickets };
+    const items = dto.tickets.map((ticket) => ({
+      ...ticket,
+      id: randomUUID(),
+    }));
+
+    return { total: items.length, items };
   }
 }
