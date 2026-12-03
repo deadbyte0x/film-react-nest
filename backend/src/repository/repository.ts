@@ -11,12 +11,46 @@ import { Film } from './entities/film.entity';
 import { Schedule } from './entities/schedule.entity';
 import { FilmWithScheduleDto } from './film.schema';
 
+export type SeatGroup = {
+  filmId: string;
+  sessionId: string;
+  keys: string[];
+};
+
+class SeatsConflictError extends Error {}
+
+
+function toStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is string => typeof item === 'string',
+    );
+  }
+
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value);
+
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (item): item is string => typeof item === 'string',
+        );
+      }
+    } catch {
+    }
+
+    return value.length > 0 ? [value] : [];
+  }
+
+  return [];
+}
+
 function filmToDto(film: Film): FilmDto {
   return {
     id: film.id,
     rating: film.rating,
     director: film.director,
-    tags: film.tags ?? [],
+    tags: toStringArray(film.tags),
     title: film.title,
     about: film.about,
     description: film.description,
@@ -36,7 +70,7 @@ function scheduleToDto(schedule: Schedule): ScheduleDto {
     rows: schedule.rows,
     seats: schedule.seats,
     price: schedule.price,
-    taken: schedule.taken ?? [],
+    taken: toStringArray(schedule.taken),
   };
 }
 
@@ -45,7 +79,9 @@ export class Repository {
   constructor(private readonly dataSource: DataSource) {}
 
   async getFilms(): Promise<FilmsResponseDto> {
-    const films = await this.dataSource.getRepository(Film).find();
+    const films = await this.dataSource
+      .getRepository(Film)
+      .find();
 
     return {
       total: films.length,
@@ -72,10 +108,12 @@ export class Repository {
       return null;
     }
 
-    const schedule = await this.dataSource.getRepository(Schedule).find({
-      where: { filmId: id },
-      order: { daytime: 'ASC' },
-    });
+    const schedule = await this.dataSource
+      .getRepository(Schedule)
+      .find({
+        where: { filmId: id },
+        order: { daytime: 'ASC' },
+      });
 
     const items = schedule.map(scheduleToDto);
 
@@ -95,7 +133,7 @@ export class Repository {
           id: film.id,
           rating: film.rating,
           director: film.director,
-          tags: film.tags ?? [],
+          tags: toStringArray(film.tags),
           title: film.title,
           about: film.about,
           description: film.description,
@@ -112,7 +150,7 @@ export class Repository {
           rows: schedule.rows,
           seats: schedule.seats,
           price: schedule.price,
-          taken: schedule.taken ?? [],
+          taken: toStringArray(schedule.taken),
           filmId: film.id,
         })),
       );
@@ -124,14 +162,6 @@ export class Repository {
   }
 
   async findSession(filmId: string, sessionId: string) {
-    const film = await this.dataSource
-      .getRepository(Film)
-      .findOneBy({ id: filmId });
-
-    if (!film) {
-      return null;
-    }
-
     const session = await this.dataSource
       .getRepository(Schedule)
       .findOneBy({ id: sessionId, filmId });
@@ -144,29 +174,49 @@ export class Repository {
     sessionId: string,
     keys: string[],
   ): Promise<boolean> {
-    return this.dataSource.transaction(async (manager) => {
-      const scheduleRepository = manager.getRepository(Schedule);
+    return this.takeSeatsAtomic([{ filmId, sessionId, keys }]);
+  }
 
-      const schedule = await scheduleRepository.findOne({
-        where: { id: sessionId, filmId },
-        lock: { mode: 'pessimistic_write' },
+  async takeSeatsAtomic(groups: SeatGroup[]): Promise<boolean> {
+    const ordered = [...groups].sort((a, b) =>
+      a.sessionId.localeCompare(b.sessionId),
+    );
+
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const scheduleRepository = manager.getRepository(Schedule);
+
+        for (const { filmId, sessionId, keys } of ordered) {
+          const schedule = await scheduleRepository.findOne({
+            where: { id: sessionId, filmId },
+            lock: { mode: 'pessimistic_write' },
+          });
+
+          if (!schedule) {
+            throw new SeatsConflictError();
+          }
+
+          const takenSeats = new Set(
+            toStringArray(schedule.taken),
+          );
+
+          if (keys.some((key) => takenSeats.has(key))) {
+            throw new SeatsConflictError();
+          }
+
+          schedule.taken = [...takenSeats, ...keys];
+
+          await scheduleRepository.save(schedule);
+        }
       });
 
-      if (!schedule) {
-        return false;
-      }
-
-      const taken = schedule.taken ?? [];
-      const takenSeats = new Set(taken);
-
-      if (keys.some((key) => takenSeats.has(key))) {
-        return false;
-      }
-
-      schedule.taken = [...takenSeats, ...keys];
-      await scheduleRepository.save(schedule);
-
       return true;
-    });
+    } catch (e) {
+      if (e instanceof SeatsConflictError) {
+        return false;
+      }
+
+      throw e;
+    }
   }
 }

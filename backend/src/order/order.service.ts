@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
-  Injectable,
   ConflictException,
+  Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { CreateOrderDto } from './dto/order.dto';
@@ -24,33 +25,6 @@ export class OrderService {
       seen.add(key);
     }
 
-    for (const ticket of dto.tickets) {
-      const session = await this.repository.findSession(
-        ticket.film,
-        ticket.session,
-      );
-      if (!session) {
-        throw new NotFoundException('Фильм или сеанс не найден');
-      }
-
-      if (
-        ticket.row < 1 ||
-        ticket.row > session.rows ||
-        ticket.seat < 1 ||
-        ticket.seat > session.seats
-      ) {
-        throw new BadRequestException(
-          `Места ${ticket.row}:${ticket.seat} нет в зале`,
-        );
-      }
-
-      if (session.taken.includes(`${ticket.row}:${ticket.seat}`)) {
-        throw new ConflictException(
-          `Место ${ticket.row}:${ticket.seat} уже занято`,
-        );
-      }
-    }
-
     const bySession = new Map<
       string,
       { filmId: string; sessionId: string; keys: string[] }
@@ -68,14 +42,39 @@ export class OrderService {
     }
 
     for (const { filmId, sessionId, keys } of bySession.values()) {
-      const ok = await this.repository.takeSeats(filmId, sessionId, keys);
-      if (!ok) {
-        throw new ConflictException(
-          `Одно из мест уже занято: ${keys.join(', ')}`,
-        );
+      const session = await this.repository.findSession(filmId, sessionId);
+      if (!session) {
+        throw new NotFoundException('Фильм или сеанс не найден');
+      }
+
+      for (const key of keys) {
+        const [row, seat] = key.split(':').map(Number);
+
+        if (
+          row < 1 ||
+          row > session.rows ||
+          seat < 1 ||
+          seat > session.seats
+        ) {
+          throw new BadRequestException(`Места ${key} нет в зале`);
+        }
+
+        if (session.taken.includes(key)) {
+          throw new ConflictException(`Место ${key} уже занято`);
+        }
       }
     }
 
-    return { total: dto.tickets.length, items: dto.tickets };
+    const ok = await this.repository.takeSeatsAtomic([...bySession.values()]);
+    if (!ok) {
+      throw new ConflictException('Одно из выбранных мест уже занято');
+    }
+
+    const items = dto.tickets.map((ticket) => ({
+      ...ticket,
+      id: randomUUID(),
+    }));
+
+    return { total: items.length, items };
   }
 }
